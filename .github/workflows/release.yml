@@ -1,0 +1,108 @@
+name: Release
+
+# Pull requests to main: build the Windows executable and attach it to the run
+# as an artifact, so it can be tested before merging.
+# Pushes to main (i.e. a merged release PR): build, then publish a GitHub
+# release tagged v<version from pyproject.toml>, unless that release exists.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a run that may be halfway through publishing a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows executable
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1" # build.py prints accented text and symbols
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      tag: ${{ steps.info.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Read version and release notes
+        id: info
+        run: python .github/scripts/release_info.py --notes release_notes.md
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run tests
+        run: python -m pytest tests/ -q
+
+      - name: Build (folder version)
+        run: python build.py
+
+      - name: Build (single-file version)
+        run: python build.py --onefile
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = "${{ steps.info.outputs.version }}"
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item "dist/PDF Impostor.exe" "release/PDF-Impostor-$version.exe"
+          Compress-Archive -Path "dist/PDF Impostor" `
+            -DestinationPath "release/PDF-Impostor-$version-windows.zip"
+          Get-ChildItem release | Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content release/SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem release | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDF-Impostor-${{ steps.info.outputs.version }}-windows
+          path: |
+            release/
+            release_notes.md
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.tag }}
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PDF-Impostor-${{ needs.build.outputs.version }}-windows
+
+      - name: Create release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists, nothing to publish." \
+                 "Bump the version in pyproject.toml to publish a new one."
+            exit 0
+          fi
+          gh release create "$TAG" release/* \
+            --target "$GITHUB_SHA" \
+            --title "PDF Impostor $TAG" \
+            --notes-file release_notes.md \
+            --latest

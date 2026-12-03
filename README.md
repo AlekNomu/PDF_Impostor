@@ -51,8 +51,15 @@ printed double-sided, folded and gathered, the pages read in the right order.
 
 ### Option 1: Windows executable
 
-Get `PDFImpostor.exe` (from the `dist/` folder after a build, see
-[Building the Windows .exe](#building-the-windows-exe)) and run it. Python is not required.
+Download the latest version from the
+[Releases](https://github.com/AlekNomu/PDF_Impostor/releases/latest) page. Python is not
+required.
+
+- `PDF-Impostor-<version>.exe`: a single file, just run it.
+- `PDF-Impostor-<version>-windows.zip`: unzip it and run `PDF Impostor.exe` (starts faster).
+
+The executable is not signed, so Windows SmartScreen may warn about an unknown publisher:
+click *More info*, then *Run anyway*.
 
 ### Option 2: from source
 
@@ -187,7 +194,8 @@ Offsets are expressed in **typographic points** (1 pt ≈ 0.35 mm; 10 pt ≈ 3.5
 #### Zoom
 
 Scales each page down before placing it on the sheet (0.5 to 1.0). Useful when the printer
-cannot print to the edge: `0.95` frees up about 5 % of margin. The page is centred vertically.
+cannot print to the edge: `0.95` leaves a margin of about 2.5 % on each side. The page stays
+centred in its half of the sheet.
 
 #### Inside offset
 
@@ -271,12 +279,12 @@ ruff format .                  # formatting
 ### Building the Windows .exe
 
 ```bash
-python build.py               # → dist/PDFImpostor/PDFImpostor.exe (onedir, faster startup)
-python build.py --onefile     # → dist/PDFImpostor.exe (single file)
+pip install -r requirements.txt   # includes PyInstaller
+
+python build.py               # → "dist/PDF Impostor/PDF Impostor.exe" (folder, faster startup)
+python build.py --onefile     # → "dist/PDF Impostor.exe" (single file)
 python build.py --debug       # build with a console, for troubleshooting
 ```
-
----
 
 ## License
 

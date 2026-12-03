@@ -696,7 +696,7 @@ class MainWindow(TooltipMixin):
     """Root application window."""
 
     APP_TITLE = "PDF Impostor"
-    VERSION = "1.0.0"
+    VERSION = "2.0.0"
 
     def __init__(self) -> None:
         self._config = AppConfig()
