@@ -286,24 +286,6 @@ python build.py --onefile     # → "dist/PDF Impostor.exe" (single file)
 python build.py --debug       # build with a console, for troubleshooting
 ```
 
-### Publishing a release
-
-The **Release** workflow ([.github/workflows/release.yml](.github/workflows/release.yml))
-builds both executables on every pull request to `main`; they can be downloaded from the run's
-*Artifacts*. When the pull request is merged, it publishes a GitHub release tagged
-`v<version>` with the `.exe`, the `.zip` and their checksums.
-
-To publish a new version:
-
-1. Bump `version` in `pyproject.toml` and `VERSION` in `impostor/gui/main_window.py`.
-2. Add a `## [x.y.z]` section to [CHANGELOG.md](CHANGELOG.md): it becomes the release notes.
-3. Open a pull request from `develop` to `main` and merge it.
-
-The workflow fails if the two version numbers differ or if the changelog section is missing.
-If the release for the current version already exists, it publishes nothing.
-
----
-
 ## License
 
 MIT
