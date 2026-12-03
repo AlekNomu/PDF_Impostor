@@ -300,6 +300,82 @@ class TestInsideOffsetSymmetryRegression:
         assert left_tx == 7.0
 
 
+class TestZoomCenteringRegression:
+    """
+    Regression: with zoom < 1, each page was scaled and then translated as if it
+    still had its full width. The freed space therefore ended up on the spine
+    side for the left-half page but on the fore-edge side for the right-half
+    page — a spread was off-centre, with a gap in the gutter on one page only,
+    instead of the "margin on every side" promised by the built-in guide.
+
+    Correct behaviour: a zoomed page is centred within its half of the sheet,
+    horizontally as well as vertically, so both pages of a spread are mirror
+    images around the spine.
+
+    Fixed by: _horizontal_translations() taking *zoom* and adding half of the
+    freed width to both translations; impose() passing settings.zoom.
+    """
+
+    ORIG_W = 420.0  # A5 portrait width in points
+    ORIG_H = 595.0
+
+    @staticmethod
+    def _margins(orig_w: float, zoom: float, right_tx: float, left_tx: float) -> dict:
+        page_w = orig_w * zoom
+        return {
+            "left_outer": left_tx,                          # sheet edge → left page
+            "left_spine": orig_w - (left_tx + page_w),      # left page → spine
+            "right_spine": right_tx - orig_w,               # spine → right page
+            "right_outer": 2 * orig_w - (right_tx + page_w),  # right page → sheet edge
+        }
+
+    @pytest.mark.parametrize("zoom", [0.5, 0.8, 0.95, 1.0])
+    def test_zoomed_pages_are_centred_in_their_half(self, zoom: float) -> None:
+        right_tx, left_tx = _horizontal_translations(
+            self.ORIG_W, 0, inside_offset=0.0,
+            creep_compensation=0.0, center_adjustment=0.0, zoom=zoom,
+        )
+        m = self._margins(self.ORIG_W, zoom, right_tx, left_tx)
+        expected = self.ORIG_W * (1 - zoom) / 2
+        for name, value in m.items():
+            assert value == pytest.approx(expected), f"{name} = {value}, expected {expected}"
+
+    @pytest.mark.parametrize("zoom", [0.6, 0.9])
+    def test_spread_is_mirrored_with_other_offsets(self, zoom: float) -> None:
+        """Zoom centring must stay symmetric when combined with offset and creep."""
+        right_tx, left_tx = _horizontal_translations(
+            self.ORIG_W, 3, inside_offset=8.0,
+            creep_compensation=1.5, center_adjustment=0.0, zoom=zoom,
+        )
+        m = self._margins(self.ORIG_W, zoom, right_tx, left_tx)
+        assert m["left_spine"] == pytest.approx(m["right_spine"])
+        assert m["left_outer"] == pytest.approx(m["right_outer"])
+
+    def test_impose_writes_centred_transforms(self) -> None:
+        """End to end: the cm matrices written by impose() place both pages symmetrically."""
+        zoom = 0.8
+        writer = pypdf.PdfWriter()
+        for _ in range(4):
+            page = writer.add_blank_page(width=self.ORIG_W, height=self.ORIG_H)
+            content = pypdf.generic.ContentStream(None, writer)
+            content.set_data(b"0 0 10 10 re f")  # non-empty, so merging emits a cm
+            page.replace_contents(content)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src, out = Path(tmp) / "in.pdf", Path(tmp) / "out.pdf"
+            with open(src, "wb") as fh:
+                writer.write(fh)
+            result = impose(ImpositionSettings(input_path=src, output_path=out, zoom=zoom))
+            assert result.success, result.error
+
+            page = pypdf.PdfReader(out).pages[0]
+            ops = pypdf.generic.ContentStream(page.get_contents(), page.pdf).operations
+            translations = sorted(float(args[4]) for args, op in ops if op == b"cm")
+
+        margin = self.ORIG_W * (1 - zoom) / 2
+        assert translations == pytest.approx([margin, self.ORIG_W + margin])
+
+
 class TestIconGeneration:
     """
     Regression: build.py must generate a valid multi-size BMP-in-ICO without

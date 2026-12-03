@@ -203,6 +203,7 @@ def _horizontal_translations(
     inside_offset: float,
     creep_compensation: float,
     center_adjustment: float,
+    zoom: float = 1.0,
 ) -> tuple[float, float]:
     """
     Horizontal translations for the two halves of a single 2-up sheet.
@@ -222,10 +223,16 @@ def _horizontal_translations(
     spine symmetrically — right for the right-half page, left for the left-half
     page. Center adjustment shifts the whole sheet in the same direction, to
     correct a printer that is not perfectly centred.
+
+    Zoom: a page scaled by *zoom* is only ``orig_w * zoom`` wide, so it is
+    centred within its half — the freed width is split evenly between the spine
+    side and the fore-edge side, on both halves (mirroring the vertical centring
+    done in impose()).
     """
     creep = creep_compensation * sheet_num_in_sig
-    right_half_tx = orig_w + inside_offset - creep + center_adjustment
-    left_half_tx = -inside_offset + creep + center_adjustment
+    zoom_margin = orig_w * (1 - zoom) / 2
+    right_half_tx = orig_w + zoom_margin + inside_offset - creep + center_adjustment
+    left_half_tx = zoom_margin - inside_offset + creep + center_adjustment
     return right_half_tx, left_half_tx
 
 
@@ -337,6 +344,7 @@ def impose(settings: ImpositionSettings) -> ImpositionResult:
             settings.inside_offset,
             settings.creep_compensation,
             settings.center_adjustment,
+            zoom,
         )
         ty = (orig_h * (1 - zoom)) / 2
 
