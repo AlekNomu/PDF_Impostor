@@ -51,8 +51,15 @@ printed double-sided, folded and gathered, the pages read in the right order.
 
 ### Option 1: Windows executable
 
-Get `PDFImpostor.exe` (from the `dist/` folder after a build, see
-[Building the Windows .exe](#building-the-windows-exe)) and run it. Python is not required.
+Download the latest version from the
+[Releases](https://github.com/AlekNomu/PDF_Impostor/releases/latest) page. Python is not
+required.
+
+- `PDF-Impostor-<version>.exe`: a single file, just run it.
+- `PDF-Impostor-<version>-windows.zip`: unzip it and run `PDF Impostor.exe` (starts faster).
+
+The executable is not signed, so Windows SmartScreen may warn about an unknown publisher:
+click *More info*, then *Run anyway*.
 
 ### Option 2: from source
 
@@ -187,7 +194,8 @@ Offsets are expressed in **typographic points** (1 pt ≈ 0.35 mm; 10 pt ≈ 3.5
 #### Zoom
 
 Scales each page down before placing it on the sheet (0.5 to 1.0). Useful when the printer
-cannot print to the edge: `0.95` frees up about 5 % of margin. The page is centred vertically.
+cannot print to the edge: `0.95` leaves a margin of about 2.5 % on each side. The page stays
+centred in its half of the sheet.
 
 #### Inside offset
 
@@ -271,10 +279,28 @@ ruff format .                  # formatting
 ### Building the Windows .exe
 
 ```bash
-python build.py               # → dist/PDFImpostor/PDFImpostor.exe (onedir, faster startup)
-python build.py --onefile     # → dist/PDFImpostor.exe (single file)
+pip install -r requirements.txt   # includes PyInstaller
+
+python build.py               # → "dist/PDF Impostor/PDF Impostor.exe" (folder, faster startup)
+python build.py --onefile     # → "dist/PDF Impostor.exe" (single file)
 python build.py --debug       # build with a console, for troubleshooting
 ```
+
+### Publishing a release
+
+The **Release** workflow ([.github/workflows/release.yml](.github/workflows/release.yml))
+builds both executables on every pull request to `main`; they can be downloaded from the run's
+*Artifacts*. When the pull request is merged, it publishes a GitHub release tagged
+`v<version>` with the `.exe`, the `.zip` and their checksums.
+
+To publish a new version:
+
+1. Bump `version` in `pyproject.toml` and `VERSION` in `impostor/gui/main_window.py`.
+2. Add a `## [x.y.z]` section to [CHANGELOG.md](CHANGELOG.md): it becomes the release notes.
+3. Open a pull request from `develop` to `main` and merge it.
+
+The workflow fails if the two version numbers differ or if the changelog section is missing.
+If the release for the current version already exists, it publishes nothing.
 
 ---
 
