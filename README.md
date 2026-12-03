@@ -1,5 +1,7 @@
 # PDF Impostor
 
+[![Tests](https://github.com/AlekNomu/PDF_Impostor/actions/workflows/tests.yml/badge.svg?branch=develop)](https://github.com/AlekNomu/PDF_Impostor/actions/workflows/tests.yml)
+
 **PDF imposition** software for printing your own planners, notebooks, booklets and magazines.
 
 It reorders the pages of a PDF and lays them out **two by two** on landscape sheets: once
